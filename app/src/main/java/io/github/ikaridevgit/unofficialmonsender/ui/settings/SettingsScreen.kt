@@ -30,11 +30,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import io.github.ikaridevgit.unofficialmonsender.BuildConfig
 import io.github.ikaridevgit.unofficialmonsender.R
+import io.github.ikaridevgit.unofficialmonsender.data.settings.AppSettings
+import androidx.compose.ui.res.pluralStringResource
 import io.github.ikaridevgit.unofficialmonsender.ui.components.NavigationRow
 import io.github.ikaridevgit.unofficialmonsender.ui.components.SettingsGroup
 import io.github.ikaridevgit.unofficialmonsender.ui.components.MonBrandTitle
 import io.github.ikaridevgit.unofficialmonsender.ui.components.MonTopBar
 import io.github.ikaridevgit.unofficialmonsender.ui.components.SectionHeader
+
+@Composable
+private fun foldersSummary(settings: AppSettings): String {
+    val parts = listOfNotNull(
+        settings.favoriteFolders.size.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.folders_summary_favorites, it, it) },
+        settings.siteFolders.size.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.folders_summary_sites, it, it) },
+        settings.appFolders.size.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.folders_summary_apps, it, it) },
+    )
+    return if (parts.isEmpty()) stringResource(R.string.folders_summary_none) else parts.joinToString(" · ")
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,6 +54,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onOpenApps: () -> Unit,
     onOpenSites: () -> Unit,
+    onOpenFolders: () -> Unit,
 ) {
     val resources = LocalResources.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -103,6 +116,16 @@ fun SettingsScreen(
                     onMessage = viewModel::message,
                     onSetPause = viewModel::setPause,
                 )
+            }
+            item { SectionHeader(stringResource(R.string.section_sending)) }
+            item {
+                SettingsGroup {
+                    NavigationRow(
+                        title = stringResource(R.string.folders_title),
+                        subtitle = foldersSummary(current),
+                        onClick = onOpenFolders,
+                    )
+                }
             }
             item { SectionHeader(stringResource(R.string.section_overlay)) }
             item { OverlaySection(current, viewModel::update) }

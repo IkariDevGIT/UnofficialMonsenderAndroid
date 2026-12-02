@@ -161,7 +161,7 @@ private fun AppFilterMode.label() = when (this) {
 }
 
 @Composable
-private fun AppIcon(packageName: String) {
+fun AppIcon(packageName: String) {
     val context = LocalContext.current
     val sizePx = with(LocalDensity.current) { 40.dp.roundToPx() }
     val icon by produceState<ImageBitmap?>(null, packageName) {

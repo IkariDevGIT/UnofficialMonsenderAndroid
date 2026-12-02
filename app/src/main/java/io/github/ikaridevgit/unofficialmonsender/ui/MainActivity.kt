@@ -37,6 +37,7 @@ import io.github.ikaridevgit.unofficialmonsender.ui.components.rememberKitty
 import io.github.ikaridevgit.unofficialmonsender.ui.detections.DetectionsScreen
 import io.github.ikaridevgit.unofficialmonsender.ui.filters.AppFilterScreen
 import io.github.ikaridevgit.unofficialmonsender.ui.filters.SiteRulesScreen
+import io.github.ikaridevgit.unofficialmonsender.ui.folders.FoldersScreen
 import io.github.ikaridevgit.unofficialmonsender.ui.settings.SettingsScreen
 import io.github.ikaridevgit.unofficialmonsender.ui.settings.SettingsViewModel
 import io.github.ikaridevgit.unofficialmonsender.ui.settings.WelcomeDialog
@@ -54,6 +55,9 @@ private data object AppsRoute
 
 @Serializable
 private data object SitesRoute
+
+@Serializable
+private data object FoldersRoute
 
 private enum class Tab(val route: Any, val label: Int) {
     DETECTIONS(DetectionsRoute, R.string.tab_detections),
@@ -136,7 +140,13 @@ private fun AppScaffold(
                     viewModel = viewModel,
                     onOpenApps = { nav.navigate(AppsRoute) },
                     onOpenSites = { nav.navigate(SitesRoute) },
+                    onOpenFolders = { nav.navigate(FoldersRoute) },
                 )
+            }
+            composable<FoldersRoute> {
+                val suggestions by viewModel.supportedDomains.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) { viewModel.loadSupportedDomains() }
+                settings?.let { FoldersScreen(it, suggestions, viewModel::update, onBack = nav::navigateUp) }
             }
             composable<AppsRoute> {
                 settings?.let { AppFilterScreen(it, viewModel::update, onBack = nav::navigateUp) }

@@ -161,6 +161,7 @@ fun DestinationEditor(
     modifier: Modifier = Modifier,
     category: String? = null,
     startBrowsing: Boolean = false,
+    showSaveFavorite: Boolean = true,
 ) {
     val fallback = info.fallback(category)
     Column(modifier) {
@@ -169,6 +170,7 @@ fun DestinationEditor(
             current = value,
             onPick = onChange,
             onToggle = onToggleFavorite,
+            showSave = showSaveFavorite,
         )
         GalleryField(
             value = value.gallery,
@@ -195,10 +197,12 @@ fun FavoriteChips(
     current: Destination,
     onPick: (Destination) -> Unit,
     onToggle: (Destination) -> Unit,
+    showSave: Boolean = true,
 ) {
     val here = current.cleaned()
     val saved = here in favorites
-    if (favorites.isEmpty() && here.isDefault) return
+    val canSave = showSave && !here.isDefault
+    if (favorites.isEmpty() && !canSave) return
     Column(Modifier.padding(bottom = 12.dp)) {
         FieldLabel(stringResource(R.string.favorites_label))
         Row(
@@ -210,7 +214,7 @@ fun FavoriteChips(
             favorites.forEach { fav ->
                 Chip(text = "★ " + favoriteLabel(fav), active = fav == here, onClick = { onPick(fav) })
             }
-            if (!here.isDefault) {
+            if (canSave) {
                 Chip(
                     text = stringResource(if (saved) R.string.favorite_remove else R.string.favorite_add),
                     active = false,
