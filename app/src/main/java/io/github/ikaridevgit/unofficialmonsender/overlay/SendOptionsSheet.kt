@@ -178,22 +178,12 @@ fun SendOptionsSheet(
             shadowElevation = 24.dp,
         ) {
             Column {
-                Row(
-                    modifier = Modifier.padding(start = 18.dp, end = 8.dp, top = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(if (editor == OptionsEditor.ALL) R.string.options_title else R.string.destination_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MonColors.fg,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = stringResource(R.string.options_paused),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MonColors.fgDim,
-                    )
-                }
+                Text(
+                    text = stringResource(if (editor == OptionsEditor.ALL) R.string.options_title else R.string.destination_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MonColors.fg,
+                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp),
+                )
                 Column(
                     Modifier
                         .weight(1f, fill = false)

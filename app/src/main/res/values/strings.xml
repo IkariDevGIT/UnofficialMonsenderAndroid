@@ -321,7 +321,6 @@
     <string name="destination_change">change</string>
     <string name="destination_from_rule">set by %1$s</string>
     <string name="options_title">Send options</string>
-    <string name="options_paused">won\'t close while open</string>
     <string name="options_done">Done</string>
     <string name="options_tags">Extra tags</string>
     <string name="options_tags_hint">tag another_tag</string>
