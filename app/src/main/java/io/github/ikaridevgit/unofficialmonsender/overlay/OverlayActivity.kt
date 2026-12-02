@@ -50,7 +50,7 @@ open class OverlayActivity : ComponentActivity() {
                         SendOverlay(
                             request = current,
                             options = options,
-                            send = { appContainer.linkSender.send(id, current.url) },
+                            send = { appContainer.linkSender.send(id, current.url, current.ruleOptions()) },
                             onClosed = {
                                 closeEntry()
                                 finish()

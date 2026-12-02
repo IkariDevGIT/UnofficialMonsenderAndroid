@@ -18,6 +18,11 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 import java.io.IOException
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -41,6 +46,9 @@ class SettingsRepository(context: Context) {
         return result
     }
 
+    private fun <T> decode(raw: String?, serializer: KSerializer<T>): T? =
+        raw?.let { runCatching { json.decodeFromString(serializer, it) }.getOrNull() }
+
     private fun Preferences.toSettings() = AppSettings(
         serverUrl = this[Keys.serverUrl].orEmpty(),
         token = this[Keys.token].orEmpty(),
@@ -58,6 +66,10 @@ class SettingsRepository(context: Context) {
         haptics = this[Keys.haptics] ?: true,
         animationSpeed = (this[Keys.animationSpeed] ?: 1f)
             .coerceIn(AppSettings.MIN_ANIMATION_SPEED, AppSettings.MAX_ANIMATION_SPEED),
+        folderRow = this[Keys.folderRow] ?: true,
+        favoriteFolders = decode(this[Keys.favoriteFolders], favoritesSerializer).orEmpty(),
+        appFolders = decode(this[Keys.appFolders], rulesSerializer).orEmpty(),
+        siteFolders = decode(this[Keys.siteFolders], rulesSerializer).orEmpty(),
         welcomeSeen = this[Keys.welcomeSeen] ?: false,
         keepLog = this[Keys.keepLog] ?: true,
         pause = readPause(),
@@ -101,9 +113,19 @@ class SettingsRepository(context: Context) {
         this[Keys.autoDismiss] = s.autoDismissSeconds
         this[Keys.haptics] = s.haptics
         this[Keys.animationSpeed] = s.animationSpeed
+        this[Keys.folderRow] = s.folderRow
+        this[Keys.favoriteFolders] = json.encodeToString(favoritesSerializer, s.favoriteFolders)
+        this[Keys.appFolders] = json.encodeToString(rulesSerializer, s.appFolders)
+        this[Keys.siteFolders] = json.encodeToString(rulesSerializer, s.siteFolders)
         this[Keys.welcomeSeen] = s.welcomeSeen
         this[Keys.keepLog] = s.keepLog
         writePause(s.pause)
+    }
+
+    private companion object {
+        val json = Json { ignoreUnknownKeys = true }
+        val favoritesSerializer = ListSerializer(Destination.serializer())
+        val rulesSerializer = MapSerializer(String.serializer(), Destination.serializer())
     }
 
     private object Keys {
@@ -121,6 +143,10 @@ class SettingsRepository(context: Context) {
         val autoDismiss = intPreferencesKey("auto_dismiss_seconds")
         val haptics = booleanPreferencesKey("haptics")
         val animationSpeed = floatPreferencesKey("animation_speed")
+        val folderRow = booleanPreferencesKey("folder_row")
+        val favoriteFolders = stringPreferencesKey("favorite_folders")
+        val appFolders = stringPreferencesKey("app_folders")
+        val siteFolders = stringPreferencesKey("site_folders")
         val welcomeSeen = booleanPreferencesKey("welcome_seen")
         val keepLog = booleanPreferencesKey("keep_log")
         val pauseStarted = longPreferencesKey("pause_started")

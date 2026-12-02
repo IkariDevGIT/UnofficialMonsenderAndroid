@@ -5,6 +5,7 @@ import io.github.ikaridevgit.unofficialmonsender.data.monloader.SiteMatch
 import io.github.ikaridevgit.unofficialmonsender.data.monloader.SiteSupport
 import io.github.ikaridevgit.unofficialmonsender.data.settings.AppFilterMode
 import io.github.ikaridevgit.unofficialmonsender.data.settings.AppSettings
+import io.github.ikaridevgit.unofficialmonsender.data.settings.DestinationRule
 import io.github.ikaridevgit.unofficialmonsender.data.settings.SettingsRepository
 import io.github.ikaridevgit.unofficialmonsender.data.settings.SiteMode
 
@@ -17,6 +18,8 @@ data class LinkCheck(
     val skipReason: SkipReason?,
     /** Whether the link may be written to the log: logging is on and both its app and its site are allowed. */
     val loggable: Boolean,
+    /** The user's folder rule for this link, if one matches. */
+    val folderRule: DestinationRule? = null,
 )
 
 class LinkInspector(
@@ -38,7 +41,7 @@ class LinkInspector(
         val image = Links.isImageUrl(url)
         val reason = if (explicit) null else siteSkip(s, host, match, image)
         val site = if (image && match.support != SiteSupport.SUPPORTED) SiteMatch(SiteSupport.IMAGE) else match
-        return LinkCheck(url, host, site, reason, loggable)
+        return LinkCheck(url, host, site, reason, loggable, s.folderRule(host, sourcePackage))
     }
 
     /**

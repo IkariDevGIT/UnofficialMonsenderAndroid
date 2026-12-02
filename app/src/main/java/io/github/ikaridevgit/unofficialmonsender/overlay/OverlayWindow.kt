@@ -56,7 +56,7 @@ class OverlayWindow(private val service: AccessibilityService) {
                         options = options,
                         send = {
                             onDelivery(Delivery.Sending)
-                            service.appContainer.monLoader.send(request.url).also { onDelivery(Delivery.of(it)) }
+                            service.appContainer.monLoader.send(request.url, request.ruleOptions()).also { onDelivery(Delivery.of(it)) }
                         },
                         onClosed = { if (attached?.root === root) dismiss() },
                         onPause = { service.appContainer.pauseDetection(Pause.quick()) },

@@ -31,7 +31,7 @@ class AppContainer(context: Context) {
     val linkInspector = LinkInspector(settings, monLoader)
     val detectionLog = DetectionLog(File(context.filesDir, "detections.json"), appScope)
     val jobTracker = JobTracker(detectionLog, monLoader, appScope)
-    val linkSender = LinkSender(detectionLog, monLoader, jobTracker, appScope)
+    val linkSender = LinkSender(settings, detectionLog, monLoader, jobTracker, appScope)
 
     fun pauseDetection(pause: Pause?) {
         appScope.launch { settings.update { it.copy(pause = pause) } }
