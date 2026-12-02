@@ -6,8 +6,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
@@ -47,10 +50,13 @@ open class OverlayActivity : ComponentActivity() {
                 when {
                     current != null -> key(current) {
                         val id = entryId
+                        val favorites by remember { appContainer.settings.settings.map { it.favoriteFolders } }
+                            .collectAsState(initial = emptyList())
                         SendOverlay(
                             request = current,
                             options = options,
-                            send = { appContainer.linkSender.send(id, current.url, current.ruleOptions()) },
+                            send = { sendOptions -> appContainer.linkSender.send(id, current.url, sendOptions) },
+                            folders = PromptFolders(appContainer.folderSource, favorites, appContainer::toggleFavorite),
                             onClosed = {
                                 closeEntry()
                                 finish()

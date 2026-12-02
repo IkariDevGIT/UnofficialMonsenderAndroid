@@ -11,7 +11,11 @@ import android.widget.FrameLayout
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.setViewTreeOnBackPressedDispatcherOwner
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
+import kotlinx.coroutines.flow.map
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -45,21 +49,26 @@ class OverlayWindow(private val service: AccessibilityService) {
         onClosed: () -> Unit,
     ) {
         dismiss()
+        val container = service.appContainer
         val owner = OverlayOwner()
         val root = BackKeyLayout(service) { owner.onBackPressedDispatcher.onBackPressed() }
         val compose = ComposeView(service).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setContent {
                 MonsenderTheme {
+                    val favorites by remember { container.settings.settings.map { it.favoriteFolders } }
+                        .collectAsState(initial = emptyList())
                     SendOverlay(
                         request = request,
                         options = options,
-                        send = {
+                        send = { sendOptions ->
                             onDelivery(Delivery.Sending)
-                            service.appContainer.monLoader.send(request.url, request.ruleOptions()).also { onDelivery(Delivery.of(it)) }
+                            container.monLoader.send(request.url, sendOptions).also { onDelivery(Delivery.of(it)) }
                         },
                         onClosed = { if (attached?.root === root) dismiss() },
-                        onPause = { service.appContainer.pauseDetection(Pause.quick()) },
+                        onPause = { container.pauseDetection(Pause.quick()) },
+                        folders = PromptFolders(container.folderSource, favorites, container::toggleFavorite),
+                        onEditing = { typing -> if (attached?.root === root) allowTyping(root, typing) },
                     )
                 }
             }
@@ -87,6 +96,20 @@ class OverlayWindow(private val service: AccessibilityService) {
         current.onClosed()
     }
 
+    /**
+     * The prompt normally keeps the keyboard away so the app behind keeps its own; while its
+     * options are open it takes the keyboard so folders and tags can be typed.
+     */
+    private fun allowTyping(root: FrameLayout, typing: Boolean) {
+        val params = root.layoutParams as? WindowManager.LayoutParams ?: return
+        params.flags = if (typing) {
+            params.flags and WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM.inv()
+        } else {
+            params.flags or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+        }
+        runCatching { windowManager.updateViewLayout(root, params) }
+    }
+
     @Suppress("DEPRECATION")
     private fun layoutParams() = WindowManager.LayoutParams(
         WindowManager.LayoutParams.MATCH_PARENT,
@@ -99,6 +122,12 @@ class OverlayWindow(private val service: AccessibilityService) {
         PixelFormat.TRANSLUCENT,
     ).apply {
         title = "MonsenderOverlay"
+        softInputMode = if (Build.VERSION.SDK_INT >= 30) {
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        }
         if (Build.VERSION.SDK_INT >= 28) {
             layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30) {
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS

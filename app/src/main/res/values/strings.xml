@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Unofficial MonSender</string>
     <string name="share_label">Send to MonLoader</string>
     <string name="tile_label">Send copied link</string>
@@ -230,7 +230,7 @@
     <string name="folder_close">close</string>
     <string name="folder_more">more</string>
     <string name="folder_new">+ new folder</string>
-    <string name="folder_new_ok">ok</string>
+    <string name="folder_new_ok" tools:ignore="Typos,ButtonCase">ok</string>
     <string name="folder_new_hint">name</string>
     <string name="folders_unavailable">(folders unavailable)</string>
     <string name="folder_expand">Open %1$s</string>
@@ -291,6 +291,30 @@
     <string name="overlay_support_unchecked">Couldn\'t check site support</string>
     <string name="overlay_failed_title">Couldn\'t send</string>
     <string name="overlay_no_link">No link on the clipboard</string>
+    <string name="overlay_hold_for_options">Hold the link for more options</string>
+    <string name="overlay_action_options">Options</string>
+
+    <string name="destination_label">Send to</string>
+    <string name="destination_title">Send to</string>
+    <string name="destination_change">change</string>
+    <string name="destination_from_rule">set by %1$s</string>
+    <string name="options_title">Send options</string>
+    <string name="options_paused">won\'t close while open</string>
+    <string name="options_done">Done</string>
+    <string name="options_tags">Extra tags</string>
+    <string name="options_tags_hint">tag another_tag</string>
+    <string name="options_tag_remove">Remove %1$s</string>
+    <string name="options_max">Most posts</string>
+    <string name="options_max_hint">MonLoader\'s limit</string>
+    <string name="options_max_detail">For a search or an artist, fetch at most this many posts. A pool is always fetched whole.</string>
+    <plurals name="options_max_summary">
+        <item quantity="one">max %1$d post</item>
+        <item quantity="other">max %1$d posts</item>
+    </plurals>
+    <plurals name="options_tags_summary">
+        <item quantity="one">+%1$d tag</item>
+        <item quantity="other">+%1$d tags</item>
+    </plurals>
 
     <string name="send_failure_not_configured">Set up MonLoader in the app first.</string>
     <string name="send_failure_unreachable">MonLoader can\'t be reached. Check that it\'s running and on the same network.</string>

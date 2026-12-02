@@ -5,7 +5,9 @@ import io.github.ikaridevgit.unofficialmonsender.data.monloader.MonLoaderApi
 import io.github.ikaridevgit.unofficialmonsender.data.monloader.MonLoaderRepository
 import io.github.ikaridevgit.unofficialmonsender.data.monloader.PairingManager
 import io.github.ikaridevgit.unofficialmonsender.data.monloader.SiteCatalog
+import io.github.ikaridevgit.unofficialmonsender.data.settings.Destination
 import io.github.ikaridevgit.unofficialmonsender.data.settings.Pause
+import io.github.ikaridevgit.unofficialmonsender.ui.folders.MonLoaderFolderSource
 import io.github.ikaridevgit.unofficialmonsender.data.settings.SettingsRepository
 import io.github.ikaridevgit.unofficialmonsender.detection.DetectionLog
 import io.github.ikaridevgit.unofficialmonsender.detection.JobTracker
@@ -33,8 +35,19 @@ class AppContainer(context: Context) {
     val jobTracker = JobTracker(detectionLog, monLoader, appScope)
     val linkSender = LinkSender(settings, detectionLog, monLoader, jobTracker, appScope)
 
+    val folderSource = MonLoaderFolderSource(monLoader)
+
     fun pauseDetection(pause: Pause?) {
         appScope.launch { settings.update { it.copy(pause = pause) } }
+    }
+
+    fun toggleFavorite(destination: Destination) {
+        val d = destination.cleaned()
+        appScope.launch {
+            settings.update {
+                it.copy(favoriteFolders = if (d in it.favoriteFolders) it.favoriteFolders - d else it.favoriteFolders + d)
+            }
+        }
     }
 
     init {

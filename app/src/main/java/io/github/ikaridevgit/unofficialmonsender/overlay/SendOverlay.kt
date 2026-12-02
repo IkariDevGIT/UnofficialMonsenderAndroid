@@ -96,7 +96,11 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.ikaridevgit.unofficialmonsender.R
 import io.github.ikaridevgit.unofficialmonsender.data.monloader.SendFailure
+import io.github.ikaridevgit.unofficialmonsender.data.monloader.SendOptions
 import io.github.ikaridevgit.unofficialmonsender.data.monloader.SendResult
+import io.github.ikaridevgit.unofficialmonsender.data.settings.DestinationRule
+import io.github.ikaridevgit.unofficialmonsender.ui.folders.rememberDestinationInfo
+import androidx.compose.ui.input.pointer.PointerEventPass
 import io.github.ikaridevgit.unofficialmonsender.data.monloader.SiteSupport
 import io.github.ikaridevgit.unofficialmonsender.data.settings.Pause
 import androidx.compose.ui.graphics.lerp
@@ -119,15 +123,20 @@ private const val PAUSE_RESISTANCE = 0.6f
 /**
  * Full-screen send prompt: the link sits in the upper half, swiping it up sends it to MonLoader,
  * swiping it down pauses copy detection for a while when [onPause] is given, and tapping the lower
- * half dismisses. Hosted by both the accessibility overlay and [OverlayActivity].
+ * half dismisses. With [folders], the row under the link picks the folder and a long press on the
+ * link opens every send option; the prompt doesn't close by itself while they're open.
+ * [onEditing] says when text may be typed, so the host can let the keyboard in. Hosted by both the
+ * accessibility overlay and [OverlayActivity].
  */
 @Composable
 fun SendOverlay(
     request: OverlayRequest,
     options: OverlayOptions,
-    send: suspend () -> SendResult,
+    send: suspend (SendOptions) -> SendResult,
     onClosed: () -> Unit,
     onPause: (() -> Unit)? = null,
+    folders: PromptFolders? = null,
+    onEditing: (Boolean) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -150,23 +159,37 @@ fun SendOverlay(
     val glow = remember { Animatable(0f) }
     val pauseGlow = remember { Animatable(0f) }
     val speed = options.animationSpeed
+    var sendOptions by remember { mutableStateOf(request.ruleOptions()) }
+    var editor by remember { mutableStateOf<OptionsEditor?>(null) }
+    val info = folders?.let { rememberDestinationInfo(it.source) }
 
     LaunchedEffect(Unit) { reveal.animateTo(1f, tween(180, easing = LinearOutSlowInEasing)) }
 
     fun close() {
         if (closing) return
         closing = true
+        editor = null
         scope.launch {
             reveal.animateTo(0f, tween(180))
             onClosed()
         }
     }
 
-    BackHandler { close() }
+    fun openEditor(which: OptionsEditor) {
+        if (folders == null || closing || !(phase == OverlayPhase.Ready || phase is OverlayPhase.Failed)) return
+        editor = which
+    }
 
-    LaunchedEffect(phase, dragging) {
+    BackHandler { if (editor != null) editor = null else close() }
+
+    LaunchedEffect(editor != null) {
+        onEditing(editor != null)
+        if (editor == null) remaining = 1f
+    }
+
+    LaunchedEffect(phase, dragging, editor) {
         val seconds = options.autoDismissSeconds
-        if (seconds <= 0 || phase != OverlayPhase.Ready || dragging) return@LaunchedEffect
+        if (seconds <= 0 || phase != OverlayPhase.Ready || dragging || editor != null) return@LaunchedEffect
         val step = 50L
         while (remaining > 0f) {
             delay(step)
@@ -205,6 +228,7 @@ fun SendOverlay(
 
         fun startSend() {
             if (!canSwipeNow(phase, closing)) return
+            editor = null
             haptics.confirm()
             phase = OverlayPhase.Sending
             scope.launch { offsetY.animateTo(-heightPx, tween(speed.ms(340), easing = FastOutLinearInEasing)) }
@@ -213,7 +237,7 @@ fun SendOverlay(
                 glow.animateTo(0.3f, tween(speed.ms(700)))
             }
             scope.launch {
-                when (val result = send()) {
+                when (val result = send(sendOptions)) {
                     is SendResult.Queued -> {
                         phase = OverlayPhase.Sent
                         launch {
@@ -277,6 +301,7 @@ fun SendOverlay(
         val sendLabel = stringResource(R.string.overlay_action_send)
         val dismissLabel = stringResource(R.string.overlay_action_dismiss)
         val pauseLabel = stringResource(R.string.overlay_action_pause, Pause.QUICK_MINUTES)
+        val optionsLabel = stringResource(R.string.overlay_action_options)
         val paneLabel = stringResource(R.string.overlay_pane_title)
         val primary = MaterialTheme.colorScheme.primary
         val dragProgress = if (canSwipe) (-offsetY.value / thresholdPx).coerceIn(0f, 1f) else 0f
@@ -289,22 +314,44 @@ fun SendOverlay(
                 .pointerInput(heightPx, thresholdPx) {
                     awaitEachGesture {
                         val down = awaitFirstDown()
+                        if (editor != null) return@awaitEachGesture
                         val tracker = VelocityTracker()
                         tracker.addPosition(down.uptimeMillis, down.position)
+                        val upperHalf = down.position.y < size.height / 2f
+                        val longPressAt = down.uptimeMillis + viewConfiguration.longPressTimeoutMillis
+                        var now = down.uptimeMillis
                         var moved = 0f
                         var isDrag = false
+                        var longPressed = false
                         var releaseConsumed = false
                         while (true) {
-                            val event = awaitPointerEvent()
+                            val canLongPress = folders != null && upperHalf && !isDrag && !longPressed && canSwipeNow(phase, closing)
+                            val event = when {
+                                canLongPress -> withTimeoutOrNull((longPressAt - now).coerceAtLeast(0L)) { awaitPointerEvent() }
+                                longPressed -> awaitPointerEvent(PointerEventPass.Initial)
+                                else -> awaitPointerEvent()
+                            }
+                            if (event == null) {
+                                longPressed = true
+                                haptics.threshold()
+                                openEditor(OptionsEditor.ALL)
+                                continue
+                            }
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            now = change.uptimeMillis
                             tracker.addPosition(change.uptimeMillis, change.position)
+                            if (longPressed) {
+                                change.consume()
+                                if (!change.pressed) break
+                                continue
+                            }
                             if (!change.pressed) {
                                 releaseConsumed = change.isConsumed
                                 break
                             }
                             val dy = change.positionChange().y
                             moved += dy
-                            if (!isDrag && abs(moved) > viewConfiguration.touchSlop && canSwipeNow(phase, closing)) {
+                            if (!isDrag && abs(moved) > viewConfiguration.touchSlop && canSwipeNow(phase, closing) && editor == null) {
                                 isDrag = true
                                 dragging = true
                                 rawDrag = offsetY.value
@@ -314,10 +361,10 @@ fun SendOverlay(
                                 onDrag(dy)
                             }
                         }
-                        if (isDrag) {
-                            onDragEnd(tracker.calculateVelocity().y)
-                        } else if (!releaseConsumed && down.position.y > size.height / 2f) {
-                            close()
+                        when {
+                            isDrag -> onDragEnd(tracker.calculateVelocity().y)
+                            longPressed -> Unit
+                            !releaseConsumed && !upperHalf && editor == null -> close()
                         }
                     }
                 },
@@ -387,18 +434,39 @@ fun SendOverlay(
                             CustomAccessibilityAction(sendLabel) { startSend(); true },
                             CustomAccessibilityAction(dismissLabel) { close(); true },
                             onPause?.let { CustomAccessibilityAction(pauseLabel) { startPause(); true } },
+                            folders?.let { CustomAccessibilityAction(optionsLabel) { openEditor(OptionsEditor.ALL); true } },
                         )
                     },
                 )
+                if (folders != null && info != null && (options.folderRow || sendOptions != request.ruleOptions())) {
+                    Spacer(Modifier.height(8.dp))
+                    DestinationRow(
+                        options = sendOptions,
+                        fallback = info.fallback(request.siteCategory),
+                        rule = request.folderRule,
+                        ruleLabel = request.folderRule?.let { rule ->
+                            if (rule.kind == DestinationRule.Kind.SITE) rule.key else request.sourceLabel ?: rule.key
+                        },
+                        onClick = { openEditor(OptionsEditor.FOLDER) },
+                    )
+                }
                 Spacer(Modifier.height(20.dp))
+                val prompting = phase == OverlayPhase.Ready || phase is OverlayPhase.Failed
                 Text(
                     text = stringResource(if (armed) R.string.overlay_release_to_send else R.string.overlay_swipe_to_send),
                     style = MaterialTheme.typography.labelLarge,
                     color = if (armed) primary else Color.White.copy(alpha = 0.72f),
-                    modifier = Modifier.graphicsLayer {
-                        alpha = if (phase == OverlayPhase.Ready || phase is OverlayPhase.Failed) 1f else 0f
-                    },
+                    modifier = Modifier.graphicsLayer { alpha = if (prompting) 1f else 0f },
                 )
+                if (folders != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.overlay_hold_for_options),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.45f),
+                        modifier = Modifier.graphicsLayer { alpha = if (prompting && !armed) 1f else 0f },
+                    )
+                }
             }
 
             Box(
@@ -464,6 +532,7 @@ fun SendOverlay(
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         MonButton(dismissLabel, onClick = ::close)
                         if (onPause != null) MonButton(pauseLabel, onClick = ::startPause)
+                        if (folders != null) MonButton(optionsLabel, onClick = { openEditor(OptionsEditor.ALL) })
                         MonButton(sendLabel, onClick = ::startSend, accent = true)
                     }
                     Spacer(Modifier.height(20.dp))
@@ -481,6 +550,20 @@ fun SendOverlay(
                     Spacer(Modifier.height(12.dp))
                     CountdownBar(fraction = { if (phase == OverlayPhase.Ready) remaining else 0f })
                 }
+            }
+
+            val open = editor
+            if (open != null && folders != null && info != null) {
+                SendOptionsSheet(
+                    editor = open,
+                    options = sendOptions,
+                    onChange = { sendOptions = it },
+                    folders = folders,
+                    info = info,
+                    category = request.siteCategory,
+                    onDone = { editor = null },
+                    onSend = ::startSend,
+                )
             }
         }
     }
