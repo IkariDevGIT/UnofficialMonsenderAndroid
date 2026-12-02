@@ -56,6 +56,15 @@ The quick settings tile and the share menu work without copy detection.
 
 **Just looking around?** Enter `test` as the server address. The app then talks to a built-in pretend MonLoader, so you can pair, send and watch jobs finish without a server.
 
+## Folders and send options
+
+- **Pick a folder on the prompt.** The prompt shows where the link will land. Tap it to pick another gallery or folder: type a path and get suggestions, browse the folder tree, or make a new folder. The prompt won't close by itself while you pick.
+- **Send options.** Hold the link on the prompt to also add extra tags or cap how many posts a search fetches. A normal swipe keeps the defaults.
+- **Favorite folders.** Save the folders you use most and pick them with one tap.
+- **Per-site and per-app folders.** Under Settings → Folders, give a website or an app its own folder, and links from it go there automatically. A folder picked on the prompt wins, then a website's, then an app's. With none, MonLoader's own settings decide.
+
+Listing galleries and folders needs MonLoader 1.15.0 and monbooru 1.25.0 or newer. With older versions you can still type a folder path.
+
 ## Privacy
 
 **No data collection, fully offline.** There are no analytics, no tracking, no crash reporting and no accounts. The app never contacts anything except the MonLoader server you enter yourself, and it only does that to send the links you choose to send.
@@ -74,9 +83,6 @@ The quick settings tile and the share menu work without copy detection.
 
 ## Planned
 
-- **Send options:** long-press the prompt to pick the monbooru gallery, a folder, extra tags or how many posts a search fetches before sending. A normal swipe keeps the defaults.
-- **Folder selection:** choose which folder in MonLoader a link downloads into.
-- **Per-app and per-site folders:** set a folder for an app or a site, and links from it go there automatically.
 - **Outbox:** links wait on your phone and go out on your terms. Hold them until MonLoader is reachable and send them as soon as it is, collect a few and send them together, or send at times you schedule. Nothing gets lost when you're away from home.
 
 ## Contributing
