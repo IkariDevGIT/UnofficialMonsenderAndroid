@@ -41,6 +41,10 @@ internal class TestServer {
                 ok(if (approved) """{"status":"approved","token":"$TOKEN"}""" else """{"status":"pending"}""")
             }
             method == "POST" && route == "/api/v1/pair/remove" -> ok("{}")
+            method == "GET" && route == "/api/v1/galleries" -> ok(GALLERIES)
+            method == "GET" && route == "/api/v1/defaults" -> ok(DEFAULTS)
+            method == "GET" && route == "/api/v1/folders" -> folders(query(path))
+            method == "GET" && route == "/api/v1/folders/search" -> searchFolders(query(path))
             else -> ApiResponse(404, """{"error":"not found","code":"not_found"}""")
         }
     }
@@ -76,6 +80,36 @@ internal class TestServer {
         return ok(json)
     }
 
+    private fun folders(q: Map<String, String>): ApiResponse {
+        val tree = FOLDERS[q["gallery"].orEmpty().ifEmpty { ACTIVE_GALLERY }] ?: return GALLERY_UNKNOWN
+        val path = q["path"].orEmpty()
+        val level = tree.filter { it.path.substringBeforeLast('/', "") == path }
+        if (path.isNotEmpty() && tree.none { it.path == path }) {
+            return ApiResponse(404, """{"error":"folder not found: $path","code":"folder_not_found"}""")
+        }
+        return ok("""{"page":1,"limit":500,"total":${level.size},"results":[${level.joinToString(",") { it.json(tree) }}]}""")
+    }
+
+    private fun searchFolders(q: Map<String, String>): ApiResponse {
+        val tree = FOLDERS[q["gallery"].orEmpty().ifEmpty { ACTIVE_GALLERY }] ?: return GALLERY_UNKNOWN
+        val word = q["q"].orEmpty().lowercase()
+        if (word.isEmpty()) return ok("""{"results":[]}""")
+        val found = tree.filter { word in it.path.lowercase() }.sortedBy { !it.path.lowercase().startsWith(word) }.take(10)
+        return ok("""{"results":[${found.joinToString(",") { it.json(tree) }}]}""")
+    }
+
+    private fun query(path: String): Map<String, String> =
+        path.substringAfter('?', "").split('&').filter { '=' in it }.associate {
+            java.net.URLDecoder.decode(it.substringBefore('='), "UTF-8") to java.net.URLDecoder.decode(it.substringAfter('='), "UTF-8")
+        }
+
+    private class FakeFolder(val path: String, val images: Int) {
+        fun json(tree: List<FakeFolder>): String {
+            val children = tree.count { it.path.substringBeforeLast('/', "") == path }
+            return """{"path":"$path","name":"${path.substringAfterLast('/')}","images":$images,"folders":$children}"""
+        }
+    }
+
     private fun ok(json: String) = ApiResponse(200, json)
 
     companion object {
@@ -83,7 +117,29 @@ internal class TestServer {
         private const val PAIR_APPROVAL_MS = 1_500L
         private const val QUEUED_MS = 2_000L
         private const val RUNNING_MS = 4_000L
-        private const val HEALTH = """{"app":"monloader","status":"ok","version":"test","gallerydl_version":"test","api":1}"""
+        private const val ACTIVE_GALLERY = "main"
+        private const val GALLERIES = """{"galleries":[{"name":"main","images":3120,"active":true},{"name":"art","images":290,"active":false}]}"""
+        private const val DEFAULTS = """{"gallery":"","folder":"inbox","sites":[{"name":"pixiv","gallery":"","folder":"artists"}]}"""
+        private val GALLERY_UNKNOWN = ApiResponse(502, """{"error":"unknown gallery","code":"monbooru_rejected"}""")
+        private val FOLDERS = mapOf(
+            "main" to listOf(
+                FakeFolder("artists", 1240),
+                FakeFolder("artists/alice", 500),
+                FakeFolder("artists/bob", 400),
+                FakeFolder("artists/bob/sketches", 120),
+                FakeFolder("artists/carol", 340),
+                FakeFolder("inbox", 45),
+                FakeFolder("memes", 312),
+                FakeFolder("wallpapers", 1523),
+                FakeFolder("wallpapers/desktop", 1143),
+                FakeFolder("wallpapers/phone", 380),
+            ),
+            "art" to listOf(
+                FakeFolder("digital", 200),
+                FakeFolder("traditional", 90),
+            ),
+        )
+        private const val HEALTH ="""{"app":"monloader","status":"ok","version":"test","gallerydl_version":"test","api":1}"""
         private val SITES = """
             {"total":8,"sites":[
               {"category":"danbooru","name":"Danbooru","example":"https://danbooru.donmai.us/posts/1","hosts":["donmai.us"]},

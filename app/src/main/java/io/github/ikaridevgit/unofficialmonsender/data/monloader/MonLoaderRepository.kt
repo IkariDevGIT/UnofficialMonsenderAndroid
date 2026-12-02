@@ -20,11 +20,41 @@ class MonLoaderRepository(
         return Outcomes.connection(health, authed, s.isPaired)
     }
 
-    suspend fun send(url: String): SendResult {
+    suspend fun send(url: String, options: SendOptions = SendOptions()): SendResult {
         val s = settings.current()
         if (!s.isConfigured) return SendResult.Failed(SendFailure.NOT_CONFIGURED)
         if (!s.isPaired) return SendResult.Failed(SendFailure.NOT_PAIRED)
-        return Outcomes.send(api.enqueue(s.serverUrl, s.token, url), tokenHeld = true)
+        return Outcomes.send(api.enqueue(s.serverUrl, s.token, url, options.toEnqueue()), tokenHeld = true)
+    }
+
+    /** monbooru's galleries; null when MonLoader can't list them (not reachable, or too old). */
+    suspend fun galleries(): List<Gallery>? = paired { base, token ->
+        api.listGalleries(base, token).takeIf { it.isSuccessful }?.decode(GalleriesResponse.serializer())?.galleries
+    }
+
+    /** Where a send lands when it names no gallery or folder. */
+    suspend fun defaults(): Defaults? = paired { base, token ->
+        api.defaults(base, token).takeIf { it.isSuccessful }?.decode(Defaults.serializer())
+    }
+
+    /** One page of the folders under [path]; empty [gallery] is monbooru's active one. */
+    suspend fun folders(gallery: String, path: String, page: Int = 1): FolderPage? = paired { base, token ->
+        val response = api.listFolders(base, token, gallery, path, page)
+        when {
+            response.isSuccessful -> response.decode(FolderPage.serializer())
+            response.status == 404 -> FolderPage(page = page)
+            else -> null
+        }
+    }
+
+    suspend fun searchFolders(gallery: String, query: String, limit: Int = FOLDER_SEARCH_LIMIT): List<Folder>? = paired { base, token ->
+        api.searchFolders(base, token, gallery, query, limit).takeIf { it.isSuccessful }?.decode(FolderSearch.serializer())?.results
+    }
+
+    private suspend fun <T> paired(block: suspend (base: String, token: String) -> T?): T? {
+        val s = settings.current()
+        if (!s.isPaired) return null
+        return block(s.serverUrl, s.token)
     }
 
     /** Null when MonLoader can't be asked right now, so the caller should try again later. */
@@ -86,5 +116,9 @@ class MonLoaderRepository(
         settings.update { it.copy(token = "", pairedName = "") }
         catalog.invalidate()
         return response.isSuccessful || response.status == 401
+    }
+
+    private companion object {
+        const val FOLDER_SEARCH_LIMIT = 10
     }
 }

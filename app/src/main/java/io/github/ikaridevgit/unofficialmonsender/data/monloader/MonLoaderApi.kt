@@ -46,8 +46,20 @@ class MonLoaderApi(
 
     suspend fun listSites(base: String, token: String) = get(base, "/api/v1/sites", token)
 
-    suspend fun enqueue(base: String, token: String, url: String) =
-        post(base, "/api/v1/queue", token, json.encodeToString(EnqueueRequest.serializer(), EnqueueRequest(url)))
+    suspend fun enqueue(base: String, token: String, url: String, options: EnqueueOptions? = null) =
+        post(base, "/api/v1/queue", token, json.encodeToString(EnqueueRequest.serializer(), EnqueueRequest(url, options)))
+
+    suspend fun listGalleries(base: String, token: String) = get(base, "/api/v1/galleries", token)
+
+    suspend fun defaults(base: String, token: String) = get(base, "/api/v1/defaults", token)
+
+    suspend fun listFolders(base: String, token: String, gallery: String, path: String, page: Int) =
+        get(base, "/api/v1/folders?gallery=${encode(gallery)}&path=${encode(path)}&page=$page", token)
+
+    suspend fun searchFolders(base: String, token: String, gallery: String, query: String, limit: Int) =
+        get(base, "/api/v1/folders/search?gallery=${encode(gallery)}&q=${encode(query)}&limit=$limit", token)
+
+    private fun encode(value: String) = java.net.URLEncoder.encode(value, "UTF-8")
 
     suspend fun pairRequest(base: String, app: String) =
         post(base, "/api/v1/pair/request", token = null, body = json.encodeToString(
@@ -56,7 +68,7 @@ class MonLoaderApi(
         ))
 
     suspend fun pairStatus(base: String, requestId: String) =
-        get(base, "/api/v1/pair/status?id=" + java.net.URLEncoder.encode(requestId, "UTF-8"), token = null)
+        get(base, "/api/v1/pair/status?id=" + encode(requestId), token = null)
 
     suspend fun pairRemove(base: String, token: String) = post(base, "/api/v1/pair/remove", token, body = null)
 

@@ -15,7 +15,8 @@ import java.io.File
 
 enum class SiteSupport { SUPPORTED, IMAGE, UNKNOWN, CATALOG_UNAVAILABLE }
 
-data class SiteMatch(val support: SiteSupport, val siteName: String? = null)
+/** [category] is MonLoader's name for the site, which its per-site defaults go by. */
+data class SiteMatch(val support: SiteSupport, val siteName: String? = null, val category: String? = null)
 
 /**
  * MonLoader's supported-site list, kept in [file] so it still works without a connection. After
@@ -38,8 +39,9 @@ class SiteCatalog(private val api: MonLoaderApi, private val file: File, private
         val host = Links.hostOf(url) ?: return SiteMatch(SiteSupport.UNKNOWN)
         val sites = sites(base, token)
         if (sites.isEmpty()) return SiteMatch(SiteSupport.CATALOG_UNAVAILABLE)
-        val site = sites.firstOrNull { it.covers(host) } ?: return SiteMatch(SiteSupport.UNKNOWN)
-        return SiteMatch(SiteSupport.SUPPORTED, site.displayName())
+        val site = sites.maxByOrNull { it.coverage(host) }?.takeIf { it.coverage(host) > 0 }
+            ?: return SiteMatch(SiteSupport.UNKNOWN)
+        return SiteMatch(SiteSupport.SUPPORTED, site.displayName(), site.category.ifEmpty { null })
     }
 
     /** Every domain MonLoader's supported sites live on, for suggesting site rules. */
@@ -118,11 +120,14 @@ class SiteCatalog(private val api: MonLoaderApi, private val file: File, private
         }.onFailure { temp.delete() }
     }
 
-    private fun Site.covers(host: String): Boolean {
-        fun matches(candidate: String?) =
-            !candidate.isNullOrEmpty() && (host == candidate || host.endsWith(".$candidate"))
-        return matches(Links.hostOf(example)) || hosts.any { matches(it.lowercase().removePrefix("www.")) }
-    }
+    /**
+     * How much of [host] the site's best matching domain covers, 0 for none. The longest wins, so
+     * a CDN host listed under one site isn't taken by its parent domain's site, as in MonSender.
+     */
+    private fun Site.coverage(host: String): Int =
+        (listOfNotNull(Links.hostOf(example)) + hosts.map { it.lowercase().removePrefix("www.") })
+            .filter { it.isNotEmpty() && (host == it || host.endsWith(".$it")) }
+            .maxOfOrNull { it.length } ?: 0
 
     private fun Site.displayName(): String =
         name?.takeIf { it.isNotBlank() } ?: category.replaceFirstChar { it.uppercase() }
